@@ -1,5 +1,5 @@
 /* 오프라인 캐시 – 낱말퀴즈 900 (wqmaster) */
-var CACHE = 'wqmaster-v1';
+var CACHE = 'wqmaster-v2';
 var FILES = ['./', './index.html', './css/style.css', './js/words.js', './js/levels.js', './js/sound.js', './js/app.js', './manifest.json', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', function (e) {

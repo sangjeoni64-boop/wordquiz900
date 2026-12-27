@@ -1,5 +1,5 @@
 /* 오프라인 캐시 – 낱말퀴즈 900 (wq300) */
-var CACHE = 'wq300-v4';
+var CACHE = 'wq300-v5';
 var FILES = ['./', './index.html', './css/style.css', './js/words.js', './js/words2.js', './js/levels.js', './js/sound.js', './js/app.js', './manifest.json', './icon.svg', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', function (e) {

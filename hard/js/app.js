@@ -36,6 +36,59 @@
   }
   function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch (e) {} }
 
+  // ---------- 세 판 공용: 1회 실력 진단 기록 · 판별 잠금 해제 ----------
+  var DIAG_KEY = 'wq_diag_done';
+  var ED_KEYS = { base: 'wq100_v1', hard: 'wqhard_v1', master: 'wqmaster_v1' };
+  function readDiag() {
+    try {
+      var v = localStorage.getItem(DIAG_KEY);
+      if (!v) return null;
+      if (v === '1') return { score: 0 };
+      var o = JSON.parse(v);
+      return (o && typeof o === 'object') ? o : null;
+    } catch (e) { return null; }
+  }
+  function clearDiag() { try { localStorage.removeItem(DIAG_KEY); } catch (e) {} }
+  // 판 하나의 잠금 범위를 lv까지 올린다 (그 판의 완료 기록·코인은 그대로 유지)
+  function grantUnlock(ed, lv) {
+    if (ed === ED_ID) {
+      S.unlocked = Math.max(S.unlocked || 1, Math.min(WQ.TOTAL, lv)); save();
+      return;
+    }
+    var k = ED_KEYS[ed]; if (!k) return;
+    var d = null;
+    try { d = JSON.parse(localStorage.getItem(k)); } catch (e) {}
+    d = d || {};
+    d.unlocked = Math.max(d.unlocked || 1, Math.min(WQ.TOTAL, lv));
+    try { localStorage.setItem(k, JSON.stringify(d)); } catch (e) {}
+  }
+  // 진단 점수 → 판별 잠금 해제표 (브리프 지정 그대로)
+  //  0~1 → 기본 1 / 2 → 기본 151 / 3 → 기본 300 + 고수 1 / 4 → 기본 300 + 고수 151 / 5 → 기본 300 + 고수 300 + 초고수 1
+  var DIAG_UNLOCK = [
+    { base: 1 },
+    { base: 1 },
+    { base: 151 },
+    { base: 300, hard: 1 },
+    { base: 300, hard: 151 },
+    { base: 300, hard: 300, master: 1 }
+  ];
+  var DIAG_UNLOCK_TEXT = [
+    '기본판 1단계부터 차근차근',
+    '기본판 1단계부터 차근차근',
+    '기본판 151단계까지 열림',
+    '기본판 300단계 모두 열림 + 고수판 1단계',
+    '기본판 300단계 + 고수판 151단계까지 열림',
+    '기본판 300 + 고수판 300 모두 열림 + 초고수판 1단계'
+  ];
+  function applyDiagUnlock(score, destEdition, destLevel) {
+    var sc = Math.max(0, Math.min(5, score));
+    var plan = DIAG_UNLOCK[sc] || DIAG_UNLOCK[0];
+    Object.keys(plan).forEach(function (ed) { grantUnlock(ed, plan[ed]); });
+    try {
+      localStorage.setItem(DIAG_KEY, JSON.stringify({ score: score, destEdition: destEdition, destLevel: destLevel, ts: Date.now() }));
+    } catch (e) {}
+  }
+
   function setCoins(n) {
     S.coins = n; save();
     document.querySelectorAll('[data-coins]').forEach(function (el) { el.textContent = n; });
@@ -80,7 +133,9 @@
 
   // ---------- 홈 ----------
   function nextLevel() {
-    for (var i = 1; i <= WQ.TOTAL; i++) if (!S.done[i]) return i;
+    // 지금 도전할 '경계' 단계: 열린 범위(S.unlocked) 안에서 아직 안 깬 가장 높은 단계
+    for (var i = S.unlocked; i >= 1; i--) if (!S.done[i]) return i;
+    for (var j = 1; j <= WQ.TOTAL; j++) if (!S.done[j]) return j;
     return WQ.TOTAL;
   }
   function renderHome() {
@@ -88,14 +143,25 @@
     $('home-fill').style.width = (n / WQ.TOTAL * 100) + '%';
     $('home-progress-text').textContent = n + ' / ' + WQ.TOTAL;
     $('btn-continue').textContent = n >= WQ.TOTAL ? '모두 완료! 🎉' : '레벨 ' + nextLevel();
+    // 실력 진단은 세 판 통틀어 한 번만: 마쳤으면 큰 버튼 대신 작은 완료 칩만 보여 준다
+    var diag = readDiag();
+    if ($('btn-diagnose')) $('btn-diagnose').hidden = !!diag;
+    if ($('diag-done')) $('diag-done').hidden = !diag;
+    updateJumpChips();
   }
   $('btn-continue').onclick = function () { startLevel(nextLevel()); };
   $('btn-levels').onclick = function () { show('levels'); };
   $('btn-howto').onclick = howto;
   $('btn-reset').onclick = function () {
-    dialog('기록 초기화', '<p>모든 진행 기록과 코인이 처음 상태로 돌아갑니다. 정말 초기화할까요?</p>', [
+    dialog('기록 초기화', '<p>세 판(기본·고수·초고수)의 <b>진행 기록·코인·실력 진단 결과</b>가 모두 처음 상태로 돌아갑니다.</p><p style="margin-top:8px">초기화하면 <b>실력 진단</b>도 다시 볼 수 있어요. 정말 초기화할까요?</p>', [
       { label: '취소' },
-      { label: '초기화', fn: function () { S = { unlocked: 1, done: {}, coins: 150, clueOn: true, seenHowto: true, prog: null }; save(); setCoins(150); renderHome(); toast('초기화했어요'); } }
+      { label: '초기화', fn: function () {
+          Object.keys(ED_KEYS).forEach(function (ed) {
+            if (ed !== ED_ID) { try { localStorage.removeItem(ED_KEYS[ed]); } catch (e) {} }
+          });
+          clearDiag();
+          S = { unlocked: 1, done: {}, coins: 150, clueOn: true, seenHowto: true, prog: null }; save(); setCoins(150); renderHome(); toast('모든 기록을 초기화했어요');
+        } }
     ]);
   };
   function howto() {
@@ -107,46 +173,79 @@
       '<li>단어를 다 채우면 자동으로 채점돼요. 틀리면 글자가 돌아와요.</li>' +
       '<li>레벨이 오를수록 단어가 많아지고, 사자성어가 나오며, 미리 보이는 글자는 줄고 <b>함정 글자</b>가 늘어나요.</li>' +
       '<li>🎯 글자힌트(30코인) · 🔨 함정제거(50코인) · 🔀 섞기(무료)</li>' +
-      '<li><b>단계 선택</b>에서 <b>1·51·101…</b> 빠른 이동 칸을 누르면 어느 단계든 바로 시작할 수 있어요.</li>' +
-      '<li>🎯 <b>실력 진단 (5문제)</b>을 풀면 나에게 맞는 판과 시작 단계를 알려 줘요.</li>' +
+      '<li>단계는 <b>차례대로</b> 열려요. 앞 단계를 깨면 다음 단계가 열리고, 아직 안 열린 단계는 🔒로 잠겨 있어요.</li>' +
+      '<li>🎯 <b>실력 진단 (5문제)</b>은 세 판을 통틀어 <b>한 번만</b> 볼 수 있어요. 결과에 맞는 판과 단계까지 한 번에 열어 줘요. (다시 보려면 기록 초기화)</li>' +
+      '<li><b>단계 선택</b>의 <b>1·51·101…</b> 칸은 그 구간으로 빠르게 <b>스크롤</b>해 줘요.</li>' +
       '</ul>');
     S.seenHowto = true; save();
   }
 
   // ---------- 단계 선택 ----------
   var TIERS = WQ.TIERS.map(function (t) { return [t.name, t.from, t.to, t.note]; });
+  function updateJumpChips() {
+    document.querySelectorAll('.jump-chip').forEach(function (b) {
+      var lv = parseInt(b.getAttribute('data-jump'), 10);
+      b.classList.toggle('locked-chip', lv > S.unlocked);
+      b.setAttribute('aria-label', '레벨 ' + lv + ' 구간으로 스크롤' + (lv > S.unlocked ? ' (잠김)' : ''));
+    });
+  }
   function renderLevels() {
     var box = $('levels-list'); box.innerHTML = '';
+    var cur = nextLevel();
     TIERS.forEach(function (t) {
-      var h = document.createElement('div'); h.className = 'tier-head';
-      h.innerHTML = '<span class="tier-name">' + t[0] + '</span> <small>' + t[1] + '~' + t[2] + (t[3] ? ' · ' + t[3] : '') + '</small>';
+      var tierLocked = t[1] > S.unlocked;
+      var h = document.createElement('div'); h.className = 'tier-head' + (tierLocked ? ' tier-locked' : '');
+      h.innerHTML = '<span class="tier-name">' + t[0] + '</span> <small>' + t[1] + '~' + t[2] + (t[3] ? ' · ' + t[3] : '') + '</small>' + (tierLocked ? ' <span class="tier-lock" aria-hidden="true">🔒</span>' : '');
       box.appendChild(h);
       var g = document.createElement('div'); g.className = 'level-grid';
       for (var i = t[1]; i <= t[2]; i++) {
-        var b = document.createElement('button'); b.className = 'lv'; b.textContent = i;
-        b.setAttribute('aria-label', '레벨 ' + i + (S.done[i] ? ' 완료' : ''));
-        if (S.done[i]) b.classList.add('done');
-        else if (i <= S.unlocked) b.classList.add('current');
-        else b.classList.add('ahead');
-        (function (lv) { b.onclick = function () { startLevel(lv); }; })(i);
+        var b = document.createElement('button'); b.className = 'lv'; b.dataset.lv = i;
+        var locked = i > S.unlocked;
+        if (locked) {
+          b.classList.add('locked');
+          b.innerHTML = '<span class="lv-num">' + i + '</span><span class="lock-ico" aria-hidden="true">🔒</span>';
+          b.setAttribute('aria-label', '레벨 ' + i + ' 잠김');
+        } else {
+          b.textContent = i;
+          b.setAttribute('aria-label', '레벨 ' + i + (S.done[i] ? ' 완료' : ''));
+          if (S.done[i]) b.classList.add('done');
+          else if (i === cur) b.classList.add('current');
+          else b.classList.add('open');
+        }
+        (function (btn, lv, isLocked) {
+          btn.onclick = function () {
+            if (isLocked) { lockDeny(btn); return; }
+            startLevel(lv);
+          };
+        })(b, i, locked);
         g.appendChild(b);
       }
       box.appendChild(g);
     });
-    var cur = box.querySelector('.current');
-    if (cur) setTimeout(function () { cur.scrollIntoView({ block: 'center' }); }, 30);
+    updateJumpChips();
+    var curEl = box.querySelector('.current') || box.querySelector('.lv.open');
+    if (curEl) setTimeout(function () { curEl.scrollIntoView({ block: 'center' }); }, 30);
   }
   document.querySelectorAll('.jump-chip').forEach(function (b) {
     b.onclick = function () {
       var lv = parseInt(b.getAttribute('data-jump'), 10);
-      if (lv >= 1 && lv <= WQ.TOTAL) startLevel(lv);
+      if (!(lv >= 1 && lv <= WQ.TOTAL)) return;
+      var el = $('levels-list').querySelector('.lv[data-lv="' + lv + '"]');
+      if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      if (lv > S.unlocked) toast('잠긴 구간이에요 · 이전 단계를 먼저 깨 주세요!');
     };
   });
 
   // ---------- 게임 상태 ----------
   var G = null; // { lv, data, fill:{key:tileId}, locked:{key:1}, used:{tileId:1}, gone:{tileId:1}, sel:key, dir:'H'|'V', wi }
 
+  function lockDeny(el) {
+    toast('이전 단계를 먼저 깨 주세요!');
+    if (el && el.classList) { el.classList.remove('deny'); void el.offsetWidth; el.classList.add('deny'); }
+  }
   function startLevel(L) {
+    if (!(L >= 1 && L <= WQ.TOTAL)) return false;
+    if (L > S.unlocked) { lockDeny(); return false; }
     var data = WQ.getLevel(L);
     G = { lv: L, data: data, fill: {}, locked: {}, used: {}, gone: {}, sel: null, dir: 'H', wi: -1, combo: 0 };
     // 사전이 바뀌기 전의 진행 상태는 퍼즐 모양이 달라 적용하지 않음 (깬 단계·코인은 그대로 유지)
@@ -165,6 +264,7 @@
     if (first >= 0) selectWord(first);
     renderBoard(); renderTiles(); renderBoard(); updateClue(); updateTools();
     if (!S.seenHowto) howto();
+    return true;
   }
 
   function saveProg() {
@@ -611,9 +711,9 @@
   var isInApp = isKakao || /NAVER|Line\/|Instagram|FBAN|FBAV|DaumApps|wv\)|; wv|Genspark/i.test(ua);
   var installBtn = $('btn-install');
   var APP_NAME = document.querySelector('meta[name="apple-mobile-web-app-title"]').content;
-  // 설치 버튼은 HTML에 처음부터 보이게 두고, '이미 앱으로 실행 중'일 때만 바꿔 표시
+  // 설치 버튼은 이미 앱(PWA)으로 실행 중이면 숨긴다 (한 번 설치하고 나면 거의 안 쓰는 버튼)
   if (isStandalone) {
-    installBtn.textContent = '✅ 앱으로 실행 중이에요';
+    installBtn.hidden = true;
     installBtn.classList.add('installed');
   }
 
@@ -623,7 +723,7 @@
   });
   window.addEventListener('appinstalled', function () {
     deferredPrompt = null;
-    installBtn.textContent = '✅ 설치 완료!';
+    installBtn.hidden = true;
     installBtn.classList.add('installed');
     dialog('설치 완료 🎉', '<p>홈 화면에 <b>🌸 ' + APP_NAME + '</b> 아이콘이 생겼어요. 이제 아이콘으로 바로 실행하세요!</p>');
   });
@@ -652,7 +752,7 @@
       dialog('크롬에서 열어야 설치돼요',
         '<p>지금은 <b>다른 앱 안의 화면</b>이라 설치 메뉴가 없어요.</p>' +
         '<a class="big-act" href="' + openUrl + '">① 크롬으로 열기</a>' +
-        '<p style="margin-top:10px">크롬이 열리면 다시 <b>📲 폰에 앱으로 설치하기</b> 버튼을 누르세요.</p>' +
+        '<p style="margin-top:10px">크롬이 열리면 맨 아래 <b>📲 앱 설치</b> 버튼을 누르세요.</p>' +
         '<p style="margin-top:8px;font-size:14px;color:#666">안 열리면 아래 주소를 길게 눌러 복사 → 크롬 주소창에 붙여넣기</p>' +
         '<div class="url-box">' + siteUrl() + '</div>',
         [{ label: '닫기' }]);
@@ -691,21 +791,17 @@
   setCoins(S.coins);
   show('home');
   if ($('btn-diagnose')) $('btn-diagnose').onclick = openQuiz;
-  // 주소 뒤에 ?level=레벨 (또는 ?play=레벨)을 붙이면 그 단계를 바로 시작 (어느 단계든 바로 열림)
-  var qp = window.__WQ_TESTPLAY || parseInt((location.search.match(/[?&](?:level|play)=(\d+)/) || [])[1], 10);
+  if ($('diag-done')) $('diag-done').onclick = function () {
+    dialog('실력 진단 완료', '<p>실력 진단은 <b>세 판을 통틀어 한 번만</b> 볼 수 있어요.</p>' +
+      '<p style="margin-top:8px">처음부터 다시 진단받으려면 홈의 <b>기록 초기화</b>를 누른 뒤 다시 도전해 주세요.</p>', [{ label: '확인' }]);
+  };
+  // 주소 뒤의 ?level=레벨(또는 ?play=레벨)은 이미 열린 단계만 바로 시작한다 (잠긴 단계는 열지 않음)
+  var qp = parseInt((location.search.match(/[?&](?:level|play)=(\d+)/) || [])[1], 10);
   if (qp >= 1 && qp <= WQ.TOTAL) {
-    S.seenHowto = true; startLevel(qp);
+    if (qp <= S.unlocked) { S.seenHowto = true; startLevel(qp); }
+    else { toast('이전 단계를 먼저 깨 주세요!'); }
   }
 
-
-  // ---------- 판 이동 주소 ----------
-  function editionUrl(id, lv) {
-    var base;
-    if (id === ED_ID) base = './index.html';
-    else if (id === 'base') base = '../index.html';
-    else base = (ED_ID === 'base' ? '' : '../') + id + '/index.html';
-    return base + (lv ? '?level=' + lv : '');
-  }
 
   // ---------- 실력 진단 (5문제 객관식) ----------
   var QUIZ = [
@@ -723,7 +819,14 @@
     { ed: 'master', lv: 1, text: '최고 수준이에요! 초고수판 1단계로 바로 가 보세요.' }
   ];
   var QZ = null;
-  function openQuiz() { QZ = { idx: 0, correct: 0, answered: false, picks: [] }; show('quiz'); renderQuiz(); }
+  function openQuiz() {
+    if (readDiag()) {
+      dialog('실력 진단은 한 번만', '<p>이미 실력 진단을 마쳤어요. 진단은 <b>세 판에서 딱 한 번</b> 볼 수 있어요.</p>' +
+        '<p style="margin-top:8px">처음부터 다시 진단받으려면 홈의 <b>기록 초기화</b>를 누른 뒤 다시 도전해 주세요.</p>', [{ label: '확인' }]);
+      return;
+    }
+    QZ = { idx: 0, correct: 0, answered: false, picks: [], saved: false }; show('quiz'); renderQuiz();
+  }
   function renderQuiz() {
     var body = $('quiz-body'); if (!body) return;
     $('quiz-step').textContent = Math.min(QZ.idx + 1, QUIZ.length) + ' / ' + QUIZ.length;
@@ -763,6 +866,9 @@
     var recName = recEd.name + ' ' + rec.lv + '단계';
     var same = rec.ed === ED_ID;
     var medal = ['🌱', '🌱', '🌿', '🌳', '⭐', '👑'][score];
+    // 결과가 나오는 순간 점수에 맞는 잠금을 정확히 열어 주고, 진단 1회 완료를 기록한다 (다시 풀기 불가)
+    if (!QZ.saved) { QZ.saved = true; applyDiagUnlock(score, rec.ed, rec.lv); }
+    var unlockTxt = DIAG_UNLOCK_TEXT[Math.max(0, Math.min(5, score))];
     var body = $('quiz-body');
     body.innerHTML = '<div class="quiz-card result">' +
       '<div class="quiz-medal">' + medal + '</div>' +
@@ -770,15 +876,16 @@
       '<div class="quiz-gauge"><div class="quiz-gauge-fill" style="width:' + Math.round(score / QUIZ.length * 100) + '%"></div></div>' +
       '<p class="quiz-rec">' + rec.text + '</p>' +
       '<div class="quiz-rec-badge">추천 시작점 · ' + recName + '</div>' +
+      '<div class="quiz-unlock-note">🔓 ' + unlockTxt + '</div>' +
       '<button class="big-btn" id="quiz-go">' + (same ? recName + ' 바로 시작' : recName + ' 시작 →') + '</button>' +
-      '<div class="quiz-actions"><button class="link-btn" id="quiz-retry">다시 풀기</button><button class="link-btn" id="quiz-home">홈으로</button></div>' +
+      '<div class="quiz-once-note">실력 진단은 세 판을 통틀어 한 번만 볼 수 있어요.<br>처음부터 다시 하려면 홈의 기록 초기화를 눌러 주세요.</div>' +
+      '<div class="quiz-actions"><button class="link-btn" id="quiz-home">홈으로</button></div>' +
       '</div>';
     $('quiz-step').textContent = '결과';
     $('quiz-go').onclick = function () {
       if (same) startLevel(rec.lv);
       else location.href = editionUrl(rec.ed, rec.lv);
     };
-    $('quiz-retry').onclick = function () { QZ = { idx: 0, correct: 0, answered: false, picks: [] }; renderQuiz(); };
     $('quiz-home').onclick = function () { show('home'); };
     burstConfetti(ED_ID);
     SND.fanfare();
@@ -851,5 +958,6 @@
   }
 
   // 디버그/테스트용
-  window.__WQ_APP = { start: startLevel, state: function () { return G; }, quiz: openQuiz, edition: ED_ID, storeKey: STORE_KEY };
+  window.__WQ_APP = { start: startLevel, state: function () { return G; }, quiz: openQuiz, edition: ED_ID, storeKey: STORE_KEY,
+    save: function () { return S; }, nextLevel: nextLevel, unlocked: function () { return S.unlocked; }, diag: readDiag, levels: renderLevels };
 })();
