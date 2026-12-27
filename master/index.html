@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#072019">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="낱말초고수">
+  <title>낱말퀴즈 초고수 300 · 초고수판</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script>window.WQ_EDITION = 'master';</script>
+</head>
+<body class="master">
+  <div class="bg" aria-hidden="true"><div class="petals" id="petals"></div></div>
+
+  <!-- 홈 화면 -->
+  <section id="screen-home" class="screen active">
+    <div class="home-top">
+      <div class="coin-pill"><span class="coin-ico">₩</span><span class="coin-val" data-coins>0</span></div>
+    </div>
+    <nav class="edition-nav" aria-label="판 선택"><a class="eb-base" href="../index.html"><span class="e-dot"></span>기본 300</a><a class="eb-hard" href="../hard/index.html"><span class="e-dot"></span>고수 300</a><a class="eb-master active" href="./index.html" aria-current="page"><span class="e-dot"></span>초고수 300</a></nav>
+    <div class="home-center">
+      <div class="edition-badge"><b>초고수</b> 300 <span class="crown">👑</span></div>
+      <div class="logo">
+        <div class="logo-tiles"><span>낱</span><span>말</span></div>
+        <div class="logo-tiles second"><span>초</span><span>고</span></div>
+      </div>
+      <p class="home-sub">초고수 300단계 · 최고급 사자성어와 학술 어휘</p>
+      <button class="big-btn" id="btn-continue">레벨 1</button>
+      <button class="mid-btn" id="btn-levels">단계 선택</button>
+      <button class="mid-btn diag-btn" id="btn-diagnose">🎯 실력 진단 (5문제)</button>
+      <button class="install-btn" id="btn-install">📲 초고수판 앱 설치하기</button>
+      <div class="home-progress">
+        <div class="bar"><div class="fill" id="home-fill"></div></div>
+        <span id="home-progress-text">0 / 300</span>
+      </div>
+    </div>
+    <div class="home-bottom">
+      <button class="link-btn" id="btn-howto">게임 방법</button>
+      <button class="link-btn" id="btn-reset">기록 초기화</button>
+    </div>
+    <div class="version" id="version">초고수판 v1 · 300단계 · 낱말퀴즈 900</div>
+    <div class="app-sign">제작 기획 디자인 구성 이상전 01090614585 코딩 피클ai</div>
+  </section>
+
+  <!-- 단계 선택 -->
+  <section id="screen-levels" class="screen">
+    <header class="topbar">
+      <button class="sq-btn" data-go="home" aria-label="홈">🏠</button>
+      <h2 class="top-title">단계 선택</h2>
+      <div class="coin-pill sm"><span class="coin-ico">₩</span><span class="coin-val" data-coins>0</span></div>
+    </header>
+    <div class="jump-bar" aria-label="빠른 이동">
+      <span class="jump-label">바로 가기</span>
+      <button class="jump-chip" data-jump="1">1</button><button class="jump-chip" data-jump="51">51</button><button class="jump-chip" data-jump="101">101</button><button class="jump-chip" data-jump="151">151</button><button class="jump-chip" data-jump="201">201</button><button class="jump-chip" data-jump="251">251</button>
+    </div>
+    <div class="levels-scroll" id="levels-list"></div>
+  </section>
+
+  <!-- 게임 화면 -->
+  <section id="screen-game" class="screen">
+    <header class="topbar">
+      <button class="sq-btn" data-go="home" aria-label="홈">🏠</button>
+      <div class="top-title">
+        <span id="g-level">레벨 1</span>
+        <span class="tier" id="g-tier">초급</span>
+      </div>
+      <div class="coin-pill sm"><span class="coin-ico">₩</span><span class="coin-val" data-coins>0</span></div>
+    </header>
+
+    <div class="board-wrap" id="board-wrap">
+      <div class="board" id="board"></div>
+    </div>
+
+    <div class="clue-bar" id="clue-bar">
+      <span class="clue-dir" id="clue-dir">가로</span>
+      <span class="clue-text" id="clue-text">칸을 눌러 단어를 선택하세요</span>
+    </div>
+
+    <div class="tools">
+      <button class="tool" id="t-sound" aria-label="소리">
+        <span class="tool-ico" id="t-sound-ico">🔊</span><span class="tool-badge onoff" id="t-sound-badge">ON</span>
+        <span class="tool-label">소리</span>
+      </button>
+      <button class="tool" id="t-clue" aria-label="뜻풀이">
+        <span class="tool-ico">📘</span><span class="tool-badge onoff" id="t-clue-badge">ON</span>
+        <span class="tool-label">뜻풀이</span>
+      </button>
+      <button class="tool" id="t-reveal" aria-label="글자 힌트">
+        <span class="tool-ico">🎯</span><span class="tool-badge">30</span>
+        <span class="tool-label">글자힌트</span>
+      </button>
+      <button class="tool" id="t-hammer" aria-label="함정 제거">
+        <span class="tool-ico">🔨</span><span class="tool-badge">50</span>
+        <span class="tool-label">함정제거</span>
+      </button>
+      <button class="tool" id="t-shuffle" aria-label="섞기">
+        <span class="tool-ico">🔀</span><span class="tool-badge free">무료</span>
+        <span class="tool-label">섞기</span>
+      </button>
+    </div>
+
+    <div class="tiles" id="tiles"></div>
+  </section>
+
+  <!-- 실력 진단 -->
+  <section id="screen-quiz" class="screen">
+    <header class="topbar">
+      <button class="sq-btn" data-go="home" aria-label="홈">🏠</button>
+      <h2 class="top-title">실력 진단 <span class="quiz-step" id="quiz-step">1 / 5</span></h2>
+      <div class="coin-pill sm"><span class="coin-ico">₩</span><span class="coin-val" data-coins>0</span></div>
+    </header>
+    <div class="quiz-scroll" id="quiz-body"></div>
+  </section>
+
+  <!-- 클리어 -->
+  <div class="overlay" id="ov-clear" hidden>
+    <div class="clear-box">
+      <h2 class="clear-title">축하합니다</h2>
+      <div class="reward" id="clear-reward">+20 ₩</div>
+      <div class="word-chips" id="clear-words"></div>
+      <div class="chip-meaning" id="chip-meaning">단어를 누르면 뜻을 볼 수 있어요</div>
+      <button class="big-btn" id="btn-next">다음 레벨</button>
+      <button class="link-btn" id="btn-clear-home">홈으로</button>
+    </div>
+  </div>
+
+  <!-- 안내 -->
+  <div class="overlay" id="ov-msg" hidden>
+    <div class="msg-box">
+      <h3 id="msg-title">게임 방법</h3>
+      <div id="msg-body"></div>
+      <div class="msg-actions" id="msg-actions"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <canvas id="fx" aria-hidden="true"></canvas>
+
+  <script src="js/words.js"></script>
+  <script src="js/levels.js"></script>
+  <script src="js/sound.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

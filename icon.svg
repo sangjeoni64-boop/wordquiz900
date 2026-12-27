@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="110" fill="#bfe3f5"/>
+  <circle cx="90" cy="70" r="120" fill="#ffc4d6"/>
+  <circle cx="460" cy="110" r="90" fill="#ffd1df"/>
+  <g font-family="sans-serif" font-weight="bold" font-size="150" text-anchor="middle">
+    <rect x="70" y="120" width="170" height="170" rx="24" fill="#fff" stroke="#4a4150" stroke-width="12"/>
+    <text x="155" y="258" fill="#3a3340">낱</text>
+    <rect x="272" y="222" width="170" height="170" rx="24" fill="#fff" stroke="#4a4150" stroke-width="12"/>
+    <text x="357" y="360" fill="#3a3340">말</text>
+    <rect x="70" y="322" width="170" height="110" rx="20" fill="#7f9fb8" stroke="#6787a0" stroke-width="10"/>
+  </g>
+</svg>
